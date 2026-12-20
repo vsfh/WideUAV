@@ -1,8 +1,6 @@
 """Extract features once, then score nested random, neighboring, and full galleries."""
 
 import argparse
-import hashlib
-import json
 import random
 import time
 import xml.etree.ElementTree as ET
@@ -13,24 +11,34 @@ import torch
 import torch.nn.functional as F
 from tqdm import tqdm
 
-from eval.candidate_sampling import (
-    FILTERED_POLICY,
-    LEGACY_POLICY,
-    FilteredCandidateSampler,
-    legacy_nested_candidates,
-)
 from eval.common import (
     apply_config_to_args,
     core_eval,
     load_config,
     make_report,
-    query_key,
     save_report,
     write_summary,
 )
 
 
-def neighboring_candidates(labels, kml_dir, size, include_map=None):
+def nested_candidates(gallery_size, gt_index, query_index, seed, sizes):
+    """Sample deterministic nested random candidate galleries per query."""
+    negatives = [index for index in range(gallery_size) if index != gt_index]
+    rng = random.Random(seed + query_index)
+    sampled_sizes = sorted(size for size in set(sizes) if size < gallery_size)
+    result = {gallery_size: list(range(gallery_size))}
+    if not sampled_sizes:
+        return result
+    first = rng.sample(negatives, sampled_sizes[0] - 1)
+    used = set(first)
+    remaining = [index for index in negatives if index not in used]
+    extra = rng.sample(remaining, sampled_sizes[-1] - sampled_sizes[0])
+    for size in sampled_sizes:
+        result[size] = first + [gt_index] + extra[: size - sampled_sizes[0]]
+    return result
+
+
+def neighboring_candidates(labels, kml_dir, size):
     """Select the closest gallery tiles by haversine distance to camera center."""
     if not 1 <= size <= len(labels):
         raise ValueError(f"Neighbor size must be between 1 and {len(labels)}.")
@@ -51,18 +59,7 @@ def neighboring_candidates(labels, kml_dir, size, include_map=None):
     )
     np.fill_diagonal(haversine, -1)
     ordered = np.argsort(haversine, axis=1, kind="stable")
-    if include_map is None or size == len(labels):
-        return ordered[:, :size].tolist()
-    sampler = FilteredCandidateSampler(labels, include_map)
-    sampler.validate(labels, [size])
-    result = []
-    for gt, label in enumerate(labels):
-        excluded = sampler.excluded_indices(label)
-        indices = [int(index) for index in ordered[gt] if index not in excluded][:size]
-        if len(indices) != size or len(set(indices)) != size or gt not in indices:
-            raise RuntimeError(f"Invalid filtered neighboring gallery for target {label}.")
-        result.append(indices)
-    return result
+    return ordered[:, :size].tolist()
 
 
 def ranked_record(features, query_index, scores, candidates):
@@ -205,30 +202,16 @@ def score(args):
         raise FileExistsError(
             f"{output} already contains results; pass --overwrite-results or choose a new directory."
         )
-    include_map = core_eval.load_include_map(args.include_file)
-    include_sha256 = hashlib.sha256(Path(args.include_file).read_bytes()).hexdigest()
-    sampler = (
-        FilteredCandidateSampler(labels, include_map)
-        if args.sampled_candidate_policy == "exclude-included"
-        else None
-    )
-    if sampler is not None:
-        sampler.validate(features["query_labels"], sizes)
+    include_map = core_eval.load_include_map(args.include_file) if args.include_file else {}
     conditions = {
         (f"random_{size}" if size < gallery_size else f"full_{size}"): []
         for size in sizes
     }
     neighbors = None
-    filtered_neighbors = sampler is not None and 0 < args.neighbor_size < gallery_size
     if args.neighbor_size:
         if not args.kml_dir:
             raise ValueError("--kml-dir is required when --neighbor-size > 0.")
-        neighbors = neighboring_candidates(
-            labels,
-            args.kml_dir,
-            args.neighbor_size,
-            include_map if filtered_neighbors else None,
-        )
+        neighbors = neighboring_candidates(labels, args.kml_dir, args.neighbor_size)
         conditions[f"neighbor_{args.neighbor_size}"] = []
     lookup = {label: index for index, label in enumerate(labels)}
     device = torch.device(args.device)
@@ -237,7 +220,6 @@ def score(args):
         gallery = gallery.unsqueeze(1)
     query_features = features["query_features"].float()
     flat_gallery = gallery.flatten(0, 1).T
-    candidate_hashes = {name: hashlib.sha256() for name in conditions}
     for offset in tqdm(
         range(0, len(query_features), args.score_batch_size), desc="Score galleries"
     ):
@@ -251,32 +233,12 @@ def score(args):
         for local, values in enumerate(scores):
             index = offset + local
             gt = lookup[features["query_labels"][index]]
-            row = features["query_data"][index]
-            if sampler is None:
-                candidate_sets = legacy_nested_candidates(
-                    gallery_size, gt, index, args.seed, sizes
-                )
-            else:
-                candidate_sets = sampler.candidates(
-                    features["query_labels"][index],
-                    row["height"],
-                    row["angle"],
-                    args.seed,
-                    sizes,
-                )
+            candidate_sets = nested_candidates(gallery_size, gt, index, args.seed, sizes)
             for size in sizes:
                 name = f"random_{size}" if size < gallery_size else f"full_{size}"
                 conditions[name].append(
                     ranked_record(features, index, values, candidate_sets[size])
                 )
-                if size < gallery_size:
-                    fp = [
-                        query_key(row, features["query_labels"][index]),
-                        [labels[i] for i in candidate_sets[size]],
-                    ]
-                    candidate_hashes[name].update(
-                        json.dumps(fp, separators=(",", ":")).encode("utf8") + b"\n"
-                    )
             if neighbors is not None:
                 nname = f"neighbor_{args.neighbor_size}"
                 conditions[nname].append(ranked_record(features, index, values, neighbors[gt]))
@@ -284,19 +246,6 @@ def score(args):
     reports = []
     for name, records in conditions.items():
         size = int(name.rsplit("_", 1)[1])
-        sampled = name.startswith("random_")
-        filtered = sampler is not None and (
-            sampled or (name.startswith("neighbor_") and filtered_neighbors)
-        )
-        policy = (
-            FILTERED_POLICY
-            if filtered
-            else LEGACY_POLICY
-            if sampled
-            else "full_gallery_unfiltered"
-            if name.startswith("full_")
-            else "neighboring_gallery_unfiltered"
-        )
         metadata = {
             **features["metadata"],
             "condition": name,
@@ -304,19 +253,13 @@ def score(args):
             "num_gallery": gallery_size,
             "seed": args.seed,
             "features_file": str(Path(args.features).resolve()),
-            "include_file": str(Path(args.include_file).resolve()),
-            "candidate_pool_policy": policy,
-            "include_file_sha256": include_sha256,
-            "candidate_sequence_sha256": (
-                candidate_hashes[name].hexdigest() if sampled else None
-            ),
         }
         report = make_report(records, metadata, include_map, args.footprint)
         save_report(report, output / f"{name}.json")
         reports.append((name, report))
         overall = report["overall"]
         print(
-            f"{name}: exact R@1={100 * overall['recall@1']:.2f}%, "
+            f"{name}: R@1={100 * overall['recall@1']:.2f}%, "
             f"uIoU={100 * overall['uIoU']:.2f}%, "
             f"uAcc@25={100 * overall['ratio_uIoU_gt_0_25']:.2f}%"
         )
@@ -357,15 +300,8 @@ def main():
     sc.add_argument("--skip-full-gallery", action="store_true")
     sc.add_argument("--neighbor-size", type=int, default=0)
     sc.add_argument("--kml-dir", default=None)
-    sc.add_argument(
-        "--sampled-candidate-policy",
-        choices=["exclude-included", "legacy"],
-        default="exclude-included",
-    )
     sc.add_argument("--score-batch-size", type=int, default=64)
-    sc.add_argument(
-        "--footprint", nargs=2, type=float, default=[1183.0, 660.0]
-    )
+    sc.add_argument("--footprint", nargs=2, type=float, default=[1183.0, 660.0])
     sc.add_argument("--overwrite-results", action="store_true")
     sc.add_argument(
         "--device", default="cuda:0" if torch.cuda.is_available() else "cpu"

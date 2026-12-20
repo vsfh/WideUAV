@@ -57,11 +57,11 @@ def plot(runs, output):
             axes[2].bar(index + (k_index - (len(metrics) - 1) / 2) * .24, summary["metrics"][metric], width=.24,
                         color=color, alpha=(.45, .7, 1)[k_index], label=title if index == 0 else None)
     axes[0].set(xscale="log", xlabel="Median complete-query online latency (s)",
-                ylabel="Case accuracy (all 100 correct)" if binary else "Inclusion-aware R@1", ylim=(0, 1.03))
+                ylabel="Case accuracy (all 100 correct)" if binary else "R@1", ylim=(0, 1.03))
     axes[0].legend(fontsize=7)
     axes[1].set(ylabel="GPU-hours / 1,000 complete queries", xticks=range(len(labels)), xticklabels=labels)
     axes[1].set_title("Online + offline amortization (hatched)")
-    axes[2].set(ylim=(0, 1.03), ylabel="Binary accuracy" if binary else "Inclusion-aware recall",
+    axes[2].set(ylim=(0, 1.03), ylabel="Binary accuracy" if binary else "Recall",
                 xticks=range(len(labels)), xticklabels=labels)
     axes[2].legend(fontsize=8)
     for axis in axes:

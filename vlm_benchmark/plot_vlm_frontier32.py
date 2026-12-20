@@ -183,7 +183,7 @@ def main():
     fig.subplots_adjust(left=.105, right=.96, top=.94, bottom=.09, hspace=.48)
     ax.set_title('(a) Retrieval accuracy versus online compute', loc='left', fontsize=12, weight='bold', pad=12)
     ax.set(xlim=(5.3, 18.5), ylim=(0, 43), xlabel='Online GPU occupancy (hours per 1,000 queries)',
-           ylabel='Exact-pair R@1 (%)')
+           ylabel='R@1 (%)')
     ax.set_xticks([6, 8, 10, 12, 14, 16, 18]); ax.set_yticks([0,10,20,30,40])
     ax.grid(axis='both', alpha=.15); ax.set_axisbelow(True)
     offsets = [(10, 14), (10, -17), (10, 14), (10, 14), (10, -18), (-10, 14)]

@@ -20,7 +20,7 @@ For each `(UAV query, satellite tile)` pair (`256 x 256` and `768 x 432`), the m
 score = log P("Yes") - log P("No")
 ```
 
-Primary metrics are exact-pair `R@1`, `R@5`, `R@10`, `MRR`, online GPU occupancy (GPU-hours per 1,000 queries), per-query wall-clock latency, and peak VRAM.
+Primary metrics are `R@1`, `R@5`, `R@10`, `MRR`, online GPU occupancy (GPU-hours per 1,000 queries), per-query wall-clock latency, and peak VRAM.
 
 ## Usage
 

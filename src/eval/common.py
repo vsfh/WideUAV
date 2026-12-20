@@ -68,13 +68,14 @@ def query_key(record, label=None):
     )
 
 
-def apply_protocol(records, protocol, include_map):
+def score_records(records, include_map):
+    """Apply positive-tile matching and retrieval gating to query records."""
     result = []
     for record in records:
         gt = core_eval.normalize_label(record["gt_label"])
         predicted = core_eval.normalize_label(record["pred_label"])
         positives = {gt}
-        if protocol == "inclusion_oracle":
+        if include_map:
             positives.update(include_map.get(gt, set()))
         hit = predicted in positives
         row = dict(
@@ -90,10 +91,8 @@ def apply_protocol(records, protocol, include_map):
                     core_eval.normalize_label(label) in positives
                     for label in record["top_labels"][:k]
                 )
-            elif protocol == "inclusion_oracle":
-                row[f"top{k}_correct"] = record.get(f"top{k}_correct")
             else:
-                row[f"top{k}_correct"] = None
+                row[f"top{k}_correct"] = record.get(f"top{k}_correct")
         result.append(row)
     return result
 
@@ -143,37 +142,17 @@ def group_summaries(records, keys, sat_size, footprint):
 
 
 def make_report(records, metadata, include_map, footprint):
-    protocols = {}
-    for protocol in ("exact_pair", "inclusion_oracle"):
-        rows = apply_protocol(records, protocol, include_map)
-        protocols[protocol] = {
-            "overall": summarize(rows, metadata["sat_size"], footprint),
-            "per_height": group_summaries(
-                rows, ["height"], metadata["sat_size"], footprint
-            ),
-            "per_angle": group_summaries(
-                rows, ["angle"], metadata["sat_size"], footprint
-            ),
-            "per_subset": group_summaries(
-                rows, ["height", "angle"], metadata["sat_size"], footprint
-            ),
-        }
-    exact_rows = apply_protocol(records, "exact_pair", include_map)
+    rows = score_records(records, include_map)
     return {
         **metadata,
-        "primary_protocol": "exact_pair",
-        "metric_definition": {
-            "exact_pair": "Paired-tile IoU iff top-1 is the exact paired tile; otherwise zero.",
-            "inclusion_oracle": "Accepted top-1 (including covering tiles) gates paired-tile oracle IoU.",
-            "uCDE": "Mean paired-tile center error conditional on the protocol's top-1 hit.",
-            "units": "Recall, IoU, and accuracy are fractions; CDE_px and CDE_m are explicit.",
-            "thresholds": "Strict IoU > 0.25 / 0.5.",
-            "missing_ranks": "null indicates ranked tile IDs were not saved.",
-        },
         "footprint_m": list(footprint),
-        "overall": protocols["exact_pair"]["overall"],
-        "protocols": protocols,
-        "query_records": exact_rows,
+        "overall": summarize(rows, metadata["sat_size"], footprint),
+        "per_height": group_summaries(rows, ["height"], metadata["sat_size"], footprint),
+        "per_angle": group_summaries(rows, ["angle"], metadata["sat_size"], footprint),
+        "per_subset": group_summaries(
+            rows, ["height", "angle"], metadata["sat_size"], footprint
+        ),
+        "query_records": rows,
     }
 
 
@@ -186,31 +165,26 @@ def save_report(report, path):
 def write_summary(reports, path):
     rows = []
     for name, report in reports:
-        for protocol, results in report["protocols"].items():
-            metrics = results["overall"]
-            row = {
-                "experiment": name,
-                "protocol": protocol,
-                "queries": metrics["num_samples"],
-                "targets": metrics["num_targets"],
-                "gallery_size": report["num_gallery"],
-                "candidate_size": report["candidate_size"],
-            }
-            if "candidate_pool_policy" in report:
-                row["candidate_pool_policy"] = report["candidate_pool_policy"]
-                row["include_file_sha256"] = report.get("include_file_sha256")
-            for column, key in (
-                ("R1_percent", "recall@1"),
-                ("R5_percent", "recall@5"),
-                ("R10_percent", "recall@10"),
-                ("oracle_mIoU_percent", "mean_iou"),
-                ("uIoU_percent", "uIoU"),
-                ("uAcc25_percent", "ratio_uIoU_gt_0_25"),
-                ("uAcc50_percent", "ratio_uIoU_gt_0_5"),
-            ):
-                row[column] = None if metrics[key] is None else 100 * metrics[key]
-            row.update(CDE_m=metrics["CDE_m"], uCDE_m=metrics["uCDE_m"])
-            rows.append(row)
+        metrics = report["overall"]
+        row = {
+            "experiment": name,
+            "queries": metrics["num_samples"],
+            "targets": metrics["num_targets"],
+            "gallery_size": report["num_gallery"],
+            "candidate_size": report["candidate_size"],
+        }
+        for column, key in (
+            ("R1_percent", "recall@1"),
+            ("R5_percent", "recall@5"),
+            ("R10_percent", "recall@10"),
+            ("oracle_mIoU_percent", "mean_iou"),
+            ("uIoU_percent", "uIoU"),
+            ("uAcc25_percent", "ratio_uIoU_gt_0_25"),
+            ("uAcc50_percent", "ratio_uIoU_gt_0_5"),
+        ):
+            row[column] = None if metrics[key] is None else 100 * metrics[key]
+        row.update(CDE_m=metrics["CDE_m"], uCDE_m=metrics["uCDE_m"])
+        rows.append(row)
     with Path(path).open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()

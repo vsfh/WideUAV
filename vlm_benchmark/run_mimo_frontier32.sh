@@ -81,7 +81,7 @@ import json, sys
 from pathlib import Path
 p = Path(sys.argv[1]); s = json.loads((p / 'summary.json').read_text())
 print(f"{s['model']}: {s['completed']}/32 successful, {s['failed']} failed; "
-      f"exact R@1={s['metrics']['exact_r1']:.3f}; "
+      f"R@1={s['metrics']['exact_r1']:.3f}; "
       f"online GPU-h/1000={s['online_GPU_hours_per_1000']:.3f}; "
       f"run={p}", flush=True)
 PY

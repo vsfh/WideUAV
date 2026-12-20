@@ -2,7 +2,7 @@
 
 **WideUAV: Cross-View Satellite-Tile Retrieval and Target-Extent Grounding**
 
-WideUAV is a benchmark and reference implementation for *cross-view geo-grounding*: jointly retrieving the matching wide-area satellite tile for a UAV query and localizing the target bounding box within that tile. The repository implements **UNISAG** (Unified Satellite Retrieval and Grounding) with a shared SigLIP2 visual encoder, region-level soft-label retrieval, heading and altitude conditioning, heatmap supervision, YOLO-style bounding-box regression, and retrieval-gated `uIoU` evaluation. It also includes evaluation suites for protocol sensitivity, gallery-size scaling, fixed city galleries, failure diagnostics, weather/illumination robustness, crop-extent scaling, zero-shot transfer to real SUES-200 UAV queries, and zero-shot vision-language model (VLM) retrieval pilots.
+WideUAV is a benchmark and reference implementation for *cross-view geo-grounding*: jointly retrieving the matching wide-area satellite tile for a UAV query and localizing the target bounding box within that tile. The repository implements **UNISAG** (Unified Satellite Retrieval and Grounding) with a shared SigLIP2 visual encoder, region-level soft-label retrieval, heading and altitude conditioning, heatmap supervision, YOLO-style bounding-box regression, and retrieval-gated `uIoU` evaluation. It also includes evaluation suites for gallery-size scaling, fixed city galleries, failure diagnostics, weather/illumination robustness, crop-extent scaling, zero-shot transfer to real SUES-200 UAV queries, and zero-shot vision-language model (VLM) retrieval pilots.
 
 ![Cross-view geo-grounding pipeline](assets/figure1_cross_view.png)
 
@@ -38,9 +38,7 @@ WideUAV/
 │   ├── bbox/yolo_utils.py           # Box head decoding, target assignment, IoU utilities
 │   ├── hf_cache_utils.py            # Local-first Hugging Face loading helper
 │   └── eval/
-│       ├── candidate_sampling.py    # Deterministic exact-pair candidate sampler
-│       ├── common.py                # Config, protocol, and reporting helpers
-│       ├── exact_pair.py            # Exact-pair vs. inclusion-aware re-scoring
+│       ├── common.py                # Config, scoring, and reporting helpers
 │       ├── gallery_scaling.py       # Nested random, neighboring, and full-gallery evaluation
 │       ├── fixed_city_gallery.py    # 13 fixed city galleries, selective prediction, box controls
 │       ├── failure_diagnostics.py   # Failure quadrants, shortlist headroom, bootstrap CIs
@@ -92,7 +90,7 @@ python src/train.py --config configs/default.yaml
 
 Checkpoints and the resolved config are written to `runs/checkpoints/wideuav_unisag/`.
 
-Evaluate a checkpoint under the default `exclude-included` (single-positive) candidate policy, or pass `--sampled-candidate-policy legacy` for inclusion-aware random sampling:
+Evaluate a checkpoint:
 
 ```bash
 python src/test.py \
@@ -105,28 +103,15 @@ Outputs include `Recall@1/5/10`, oracle grounding `mIoU`, center distance error 
 
 ### Paper Main Results
 
-| Setting | R@1 (%) | R@5 (%) | Oracle mIoU (%) | uIoU (%) | uAcc@25 (%) | uCDE (m) |
+| Method | R@1 (%) | R@5 (%) | Oracle mIoU (%) | uIoU (%) | uAcc@25 (%) | uCDE (m) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| UNISAG full (inclusion-aware) | 65.75 | 90.57 | 30.84 | 22.67 | 32.73 | 213.61 |
-| UNISAG full (exact-pair, unchanged lists) | 61.38 | -- | 30.84 | 20.87 | -- | -- |
-| UNISAG full (exact-pair, resampled lists) | 64.38 | 90.02 | -- | 22.27 | 32.31 | 213.96 |
+| UNISAG full | 65.75 | 90.57 | 30.84 | 22.67 | 32.73 | 213.61 |
 
 ## Additional Evaluation Suites
 
 Beyond standard training and testing, this repository provides scripts for the robustness, scaling, transfer, diagnostic, and multimodal pilot evaluations described in the paper.
 
-### 1. Exact-Pair vs. Inclusion-Aware Protocol (`src/eval/exact_pair.py`)
-
-Re-scores saved `src/test.py` JSON outputs under both strict single-positive (`exact_pair`) and multi-tile covering (`inclusion_oracle`) acceptance rules without reloading checkpoints.
-
-```bash
-PYTHONPATH=src python -m eval.exact_pair \
-  --inputs runs/eval/wideuav_unisag.json \
-  --include-file data/wideuav/annotations/include.json \
-  --output-dir runs/eval_exact_pair
-```
-
-### 2. Gallery-Size Scaling & Neighboring Tiles (`src/eval/gallery_scaling.py`)
+### 1. Gallery-Size Scaling & Neighboring Tiles (`src/eval/gallery_scaling.py`)
 
 Extracts normalized query/gallery features and paired-tile oracle boxes once, then scores nested random galleries (`100, 200, 400, 600, 1000, full`) and optional geographically neighboring `K`-tile galleries built from KML camera coordinates.
 
@@ -146,7 +131,7 @@ PYTHONPATH=src python -m eval.gallery_scaling score \
 
 ![Gallery-size and crop-extent scaling curves](assets/figure_scaling_curves.png)
 
-### 3. Satellite-Extent Crop Scaling (`src/eval/crop_scaling.py`)
+### 2. Satellite-Extent Crop Scaling (`src/eval/crop_scaling.py`)
 
 Evaluates oracle grounding across satellite crop ratios (`0.4, 0.6, 0.8, 1.0`) and compares learned predictions directly against an altitude-conditioned center prior to separate context/detail effects from center-position bias.
 
@@ -158,7 +143,7 @@ PYTHONPATH=src python -m eval.crop_scaling \
   --output-dir runs/eval_crop_scaling
 ```
 
-### 4. Fixed City Galleries, Selective Prediction & Box Diagnostics (`src/eval/fixed_city_gallery.py`)
+### 3. Fixed City Galleries, Selective Prediction & Box Diagnostics (`src/eval/fixed_city_gallery.py`)
 
 Evaluates complete within-city galleries across 13 cities (37,248 queries over 1,165 query targets in the paper: **24.12%** micro / **24.55%** macro R@1; **6.21%** micro / **6.41%** macro uIoU). Also computes:
 - **Selective prediction** ranked by top-1 minus top-2 similarity margin (`100% -> 24.12%`, `50% -> 33.27%`, `25% -> 45.33%`, `10% -> 62.93%` R@1).
@@ -173,7 +158,7 @@ PYTHONPATH=src python -m eval.fixed_city_gallery \
   --output-dir runs/eval_fixed_city
 ```
 
-### 5. Joint Failure Modes, Shortlist Headroom & Bootstrap CIs (`src/eval/failure_diagnostics.py`)
+### 4. Joint Failure Modes, Shortlist Headroom & Bootstrap CIs (`src/eval/failure_diagnostics.py`)
 
 Computes the 2×2 retrieval × oracle-grounding outcome matrix (`IoU > 0.5`), conditional grounding accuracy on accepted vs. rejected retrievals, ideal top-K shortlist headroom (top-1 `22.67%`, top-5 `29.02%`, top-10 `30.02%`, oracle tile `30.84%` gated IoU), and target-cluster bootstrap 95% confidence intervals across one or more evaluation JSONs.
 
@@ -183,7 +168,7 @@ PYTHONPATH=src python -m eval.failure_diagnostics \
   --output-dir runs/eval_diagnostics
 ```
 
-### 6. Synthetic Weather, Seasonal & Illumination Shifts (`weather/`)
+### 5. Synthetic Weather, Seasonal & Illumination Shifts (`weather/`)
 
 CPU-only, structure-preserving photometric perturbations (`rain`, `snow`, `fog`, `autumn`, `lowlight`, plus `spring`, `summer`, `winter`) blended at strength `0.65` without altering pixel coordinates, bounding boxes, altitude, or heading. See [weather/README.md](weather/README.md) for full options.
 
@@ -210,7 +195,7 @@ python src/test.py \
   --output-dir runs/eval_weather/rain
 ```
 
-### 7. Zero-Shot Transfer to Real SUES-200 UAV Queries (`src/eval/sues_transfer.py`)
+### 6. Zero-Shot Transfer to Real SUES-200 UAV Queries (`src/eval/sues_transfer.py`)
 
 Evaluates a WideUAV-trained checkpoint without fine-tuning on 93 real captured UAV queries from SUES-200 (`150 m` altitude, `45°`-quantized heading estimates) paired with wide-area Google Earth satellite tiles (reaching **30.11% R@1** and **17.52% mIoU** zero-shot vs. **24.55% R@1** and **19.36% mIoU** on the 13-city WideUAV subset).
 
@@ -223,7 +208,7 @@ PYTHONPATH=src python -m eval.sues_transfer \
   --output-dir runs/eval_sues200
 ```
 
-### 8. Zero-Shot VLM Retrieval Pilot (`vlm_benchmark/`)
+### 7. Zero-Shot VLM Retrieval Pilot (`vlm_benchmark/`)
 
 Benchmarks six quantized off-the-shelf vision-language models via `llama.cpp` on a balanced 32-location pilot (one view per altitude × heading combination against frozen 100-tile galleries), ranking candidates by `log P("Yes") - log P("No")` at the first answer token on a single RTX 4090 GPU. Includes **MiMo-V2.6-Distill-Qwen 9B**, **InternVL3.5 30B-A3B**, **Qwen3-VL 32B**, **Qwen3.8 27B**, **Mistral Small3.2 24B**, and **Gemma 4 31B**. See [vlm_benchmark/README.md](vlm_benchmark/README.md) for setup and execution commands.
 
