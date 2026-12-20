@@ -1,1 +1,0 @@
-"""Auto-prompt research helpers."""
