@@ -1,0 +1,56 @@
+exp_name: wideuav_unisag
+save_root: runs/checkpoints
+use_ap: true
+config:
+  MODEL_NAME: google/siglip2-base-patch16-224
+  CACHE_DIR: data/cache/huggingface
+  TRAIN_SATELLITE_ROOT: data/wideuav/satellite/train
+  TEST_SATELLITE_ROOT: data/wideuav/satellite/test
+  DRONE_IMAGE_ROOT: data/wideuav/drone
+  BBOX_FILE: data/wideuav/annotations/bboxes.json
+  TRAIN_SPLIT_FILE: data/wideuav/splits/train.txt
+  VAL_SPLIT_FILE: data/wideuav/splits/val.txt
+  TEST_SPLIT_FILE: data/wideuav/splits/test.txt
+  INCLUDE_FILE: data/wideuav/annotations/include.json
+  NUM_EPOCHS: 20
+  BATCH_SIZE: 32
+  GRAD_ACCUMULATION_STEPS: 1
+  LEARNING_RATE: 5.0e-5
+  GRAD_CLIP_NORM: 1.0
+  COSINE_EPOCHS: 20
+  BBOX_LOSS_WEIGHT: 0.5
+  HEATMAP_LOSS_WEIGHT: 0.5
+  PROJECTION_DIM: 768
+  NUM_WORKERS_TRAIN: 4
+  NUM_WORKERS_VAL: 4
+  NUM_WORKERS_EVAL: 4
+  PIN_MEMORY: true
+  PERSISTENT_WORKERS: false
+  PREFETCH_FACTOR: 2
+  DROP_LAST_TRAIN: true
+  USE_AMP: true
+  ENABLE_TF32: true
+  USE_ANGLE_INPUT: true
+  USE_TEXT_INPUT: false
+  ENCODER_TYPE: ada
+  OPTIMIZE_OBJECTIVE: combined
+  GROUNDING_START_EPOCH: 0
+  GROUNDING_WARMUP_EPOCHS: 0
+  USE_HEATMAP_LOSS: true
+  HEATMAP_LOSS_TYPE: [focal]
+  HEATMAP_FOCAL_GAMMA: 2.0
+  HEATMAP_FOCAL_ALPHA: 0.25
+  HEATMAP_FOCAL_BETA: 0.75
+  HEATMAP_TARGET_MODE: bbox_center
+  HEATMAP_SIGMA: 1.5
+  HEATMAP_RADIUS: 4.5
+  HEATMAP_POS_WEIGHT: 8.0
+  HEATMAP_CONFIDENCE_WEIGHT: 0.5
+  HEATMAP_VIS_MAX_SAMPLES: 10
+  USE_REFINE_LOSS: false
+  USE_TEXT_GROUNDING_PATH: false
+  USE_TEXT_ANCHOR_LOSS: false
+  TEXT_POOLER_ALIGN_WEIGHT: 0.0
+  SAVE_EPOCHS: []
+end_num: 0.5
+seed: 42
