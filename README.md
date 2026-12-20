@@ -2,6 +2,9 @@
 
 **WideUAV: Cross-View Satellite-Tile Retrieval and Target-Extent Grounding**
 
+> **News:** WideUAV has been accepted to **ICLR 2027**!
+> **Dataset:** [Google Drive](https://drive.google.com/drive/folders/1ReUa4ob-Z8kU7V9lanHntwwOpaxOkuKB) — the full dataset is currently being uploaded. A sample single case (`0000`) is available [here](https://drive.google.com/drive/folders/1UEnvQaVxXaqe2DX-zWxEweFGmKNvfL_6).
+
 WideUAV is a benchmark and reference implementation for *cross-view geo-grounding*: jointly retrieving the matching wide-area satellite tile for a UAV query and localizing the target bounding box within that tile. The repository implements **UNISAG** (Unified Satellite Retrieval and Grounding) with a shared SigLIP2 visual encoder, region-level soft-label retrieval, heading and altitude conditioning, heatmap supervision, YOLO-style bounding-box regression, and retrieval-gated `uIoU` evaluation. It also includes evaluation suites for gallery-size scaling, fixed city galleries, failure diagnostics, weather/illumination robustness, crop-extent scaling, zero-shot transfer to real SUES-200 UAV queries, and zero-shot vision-language model (VLM) retrieval pilots.
 
 ![Cross-view geo-grounding pipeline](assets/figure1_cross_view.png)
@@ -62,7 +65,9 @@ Python 3.10+ and a CUDA-enabled PyTorch installation are recommended.
 pip install -r requirements.txt
 ```
 
-## Data Layout
+## Data Download and Layout
+
+The WideUAV dataset is being uploaded to [Google Drive](https://drive.google.com/drive/folders/1ReUa4ob-Z8kU7V9lanHntwwOpaxOkuKB). A sample single case (`0000`) is available in the [sample folder](https://drive.google.com/drive/folders/1UEnvQaVxXaqe2DX-zWxEweFGmKNvfL_6).
 
 All paths in `configs/default.yaml` are resolved relative to the repository root:
 
@@ -240,9 +245,10 @@ python vlm_benchmark/plot_vlm_frontier32.py --root . --output runs/vlm_frontier3
 Please comply with the respective licenses of SigLIP2, PyTorch, `llama.cpp`, the evaluated VLM weights, and underlying imagery sources. When using WideUAV or UNISAG in research, please cite the paper:
 
 ```bibtex
-@article{wideuav2026,
-  title   = {WideUAV: Cross-View Satellite-Tile Retrieval and Target-Extent Grounding},
-  author  = {Anonymous Authors},
-  year    = {2026}
+@inproceedings{wideuav2027,
+  title     = {WideUAV: Cross-View Satellite-Tile Retrieval and Target-Extent Grounding},
+  author    = {Anonymous Authors},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2027}
 }
 ```
