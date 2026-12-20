@@ -8,3 +8,7 @@
 - 按当前整理要求将 `lambda_box` 和 `lambda_heatmap` 都固定为 `0.5`。
 - README 将包含项目说明、运行命令、数据目录约定、论文中的卫星图/无人机图/方法图/表格摘要和引用信息。
 - 后续会做 Python 语法检查、配置解析检查、主方法依赖检查，并尝试推送到 GitHub 仓库。
+- 已通过 SSH 推送到 GitHub，并将远程仓库重命名为 `WideUAV`。
+- 按最新要求覆盖仓库根目录，移除了旧的 baseline、ablation、历史实验和比较代码，不再使用 `WideUAV/` 子文件夹。
+- 根目录当前保留 `README.md`、`configs/`、`src/`、`scripts/`、`assets/` 和 `data/`。
+- Python 语法检查通过。当前环境未安装 PyTorch，因此没有执行真实训练或测试推理。
