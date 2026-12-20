@@ -1,12 +1,12 @@
-# WideUAV 数据目录
+# WideUAV Data Directory
 
-把论文数据或重训数据放在这里，代码默认使用相对路径。
+Place the WideUAV dataset files in this directory. All configuration entries in `configs/default.yaml` resolve relative to the repository root:
 
-- `satellite/train/` 训练卫星图，文件名使用整数 target ID，例如 `0000.png`
-- `satellite/test/` 测试卫星图
-- `drone/<target_id>/` 无人机图，文件名使用 `<height>_<heading>.png`
-- `annotations/bboxes.json` 目标框标注
-- `annotations/include.json` 允许的同地理区域标签映射，可为空对象
-- `splits/train.txt`、`val.txt`、`test.txt` 划分文件
+- `satellite/train/` — Training satellite tiles named by target ID (e.g., `0000.png`)
+- `satellite/test/` — Test satellite tiles
+- `drone/<target_id>/` — UAV query images named `<height>_<heading>.png` (e.g., `150_45.png`)
+- `annotations/bboxes.json` — Target bounding boxes `{target_id: {height: [x1, y1, x2, y2]}}`
+- `annotations/include.json` — Directed mapping of covering satellite tiles per target ID
+- `splits/train.txt`, `val.txt`, `test.txt` — Target-ID-disjoint split files
 
-数据和模型权重不会随代码仓库提交。
+Raw imagery, caches, and model weights are excluded from git tracking.

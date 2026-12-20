@@ -1,0 +1,224 @@
+{
+  "qwen38_27b": {
+    "repo_id": "utautako/Qwen3.8-27B-NVFP4-MTP-Q8attn-GGUF",
+    "format": "gguf",
+    "quantization": "NVFP4-MTP-Q8attn",
+    "revision": "385b218a6abc465e97d78141f477c7c126b59862",
+    "model_files": [
+      "Qwen3.8-27B-NVFP4-MTP-Q8attn.gguf"
+    ],
+    "vision_files": [
+      "mmproj-Qwen3.8-27B-NVFP4-BF16.gguf"
+    ],
+    "download_files": [
+      "Qwen3.8-27B-NVFP4-MTP-Q8attn.gguf",
+      "mmproj-Qwen3.8-27B-NVFP4-BF16.gguf",
+      "README.md",
+      "LICENSE"
+    ],
+    "expected_files": [
+      {
+        "name": "Qwen3.8-27B-NVFP4-MTP-Q8attn.gguf",
+        "size": 19128350400
+      },
+      {
+        "name": "mmproj-Qwen3.8-27B-NVFP4-BF16.gguf",
+        "size": 931145984
+      },
+      {
+        "name": "README.md",
+        "size": 6291
+      },
+      {
+        "name": "LICENSE",
+        "size": 11343
+      }
+    ]
+  },
+  "gemma4_31b": {
+    "repo_id": "unsloth/gemma-4-31B-it-GGUF",
+    "format": "gguf",
+    "quantization": "UD-Q4_K_XL",
+    "revision": "c1ac76e99d5513b141e8adde7288b85c3f9c32ec",
+    "model_files": [
+      "gemma-4-31B-it-UD-Q4_K_XL.gguf"
+    ],
+    "vision_files": [
+      "mmproj-F16.gguf"
+    ],
+    "download_files": [
+      "gemma-4-31B-it-UD-Q4_K_XL.gguf",
+      "mmproj-F16.gguf",
+      "README.md"
+    ],
+    "expected_files": [
+      {
+        "name": "gemma-4-31B-it-UD-Q4_K_XL.gguf",
+        "size": 18822970304
+      },
+      {
+        "name": "mmproj-F16.gguf",
+        "size": 1198957024
+      },
+      {
+        "name": "README.md",
+        "size": 28499
+      }
+    ]
+  },
+  "internvl35_30b_a3b": {
+    "repo_id": "lmstudio-community/InternVL3_5-30B-A3B-GGUF",
+    "format": "gguf",
+    "quantization": "Q4_K_M",
+    "revision": "011b2623f3bf888df3772b17da5bfe404b900179",
+    "model_files": [
+      "InternVL3_5-30B-A3B-Q4_K_M.gguf"
+    ],
+    "vision_files": [
+      "mmproj-model-f16.gguf"
+    ],
+    "download_files": [
+      "InternVL3_5-30B-A3B-Q4_K_M.gguf",
+      "mmproj-model-f16.gguf",
+      "README.md"
+    ],
+    "expected_files": [
+      {
+        "name": "InternVL3_5-30B-A3B-Q4_K_M.gguf",
+        "size": 18632180352
+      },
+      {
+        "name": "mmproj-model-f16.gguf",
+        "size": 636106144
+      },
+      {
+        "name": "README.md",
+        "size": 2222
+      }
+    ]
+  },
+  "mistral_small32_24b": {
+    "repo_id": "unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF",
+    "format": "gguf",
+    "quantization": "UD-Q4_K_XL",
+    "revision": "b750ec2299225e492f1bd27cab88a0a595fa848f",
+    "model_files": [
+      "Mistral-Small-3.2-24B-Instruct-2506-UD-Q4_K_XL.gguf"
+    ],
+    "vision_files": [
+      "mmproj-F16.gguf"
+    ],
+    "download_files": [
+      "Mistral-Small-3.2-24B-Instruct-2506-UD-Q4_K_XL.gguf",
+      "mmproj-F16.gguf",
+      "README.md"
+    ],
+    "expected_files": [
+      {
+        "name": "Mistral-Small-3.2-24B-Instruct-2506-UD-Q4_K_XL.gguf",
+        "size": 14548880928
+      },
+      {
+        "name": "mmproj-F16.gguf",
+        "size": 878053568
+      },
+      {
+        "name": "README.md",
+        "size": 26892
+      }
+    ]
+  },
+  "qwen3vl_32b": {
+    "repo_id": "unsloth/Qwen3-VL-32B-Instruct-GGUF",
+    "format": "gguf",
+    "quantization": "UD-Q4_K_XL",
+    "revision": "b9262a359f54dead8e2609f6146e2fc3398fd0d9",
+    "model_files": [
+      "Qwen3-VL-32B-Instruct-UD-Q4_K_XL.gguf"
+    ],
+    "vision_files": [
+      "mmproj-F16.gguf"
+    ],
+    "download_files": [
+      "Qwen3-VL-32B-Instruct-UD-Q4_K_XL.gguf",
+      "mmproj-F16.gguf",
+      "README.md"
+    ],
+    "expected_files": [
+      {
+        "name": "Qwen3-VL-32B-Instruct-UD-Q4_K_XL.gguf",
+        "size": 20055506720
+      },
+      {
+        "name": "mmproj-F16.gguf",
+        "size": 1196795552
+      },
+      {
+        "name": "README.md",
+        "size": 9045
+      }
+    ]
+  },
+  "mimo26_distill_qwen9b": {
+    "repo_id": "bartowski/MiMo-V2.6-Distill-Qwen-9B-GGUF",
+    "format": "gguf",
+    "quantization": "Q4_K_M",
+    "revision": "4371da10c84fb26da3592d4cf312d24aa82b7b65",
+    "model_files": [
+      "MiMo-V2.6-Distill-Qwen-9B-Q4_K_M.gguf"
+    ],
+    "vision_files": [
+      "mmproj-MiMo-V2.6-Distill-Qwen-9B-f16.gguf"
+    ],
+    "download_files": [
+      "MiMo-V2.6-Distill-Qwen-9B-Q4_K_M.gguf",
+      "mmproj-MiMo-V2.6-Distill-Qwen-9B-f16.gguf",
+      "README.md"
+    ],
+    "expected_files": [
+      {
+        "name": "MiMo-V2.6-Distill-Qwen-9B-Q4_K_M.gguf",
+        "size": 5841049120
+      },
+      {
+        "name": "mmproj-MiMo-V2.6-Distill-Qwen-9B-f16.gguf",
+        "size": 918166048
+      },
+      {
+        "name": "README.md",
+        "size": 18495
+      }
+    ]
+  },
+  "gemma4_26b_a4b": {
+    "repo_id": "unsloth/gemma-4-26B-A4B-it-GGUF",
+    "format": "gguf",
+    "quantization": "UD-Q4_K_M",
+    "revision": "c099eb48e663fd284577b04978a94ffccb261841",
+    "model_files": [
+      "gemma-4-26B-A4B-it-UD-Q4_K_M.gguf"
+    ],
+    "vision_files": [
+      "mmproj-F16.gguf"
+    ],
+    "download_files": [
+      "gemma-4-26B-A4B-it-UD-Q4_K_M.gguf",
+      "mmproj-F16.gguf",
+      "README.md"
+    ],
+    "expected_files": [
+      {
+        "name": "gemma-4-26B-A4B-it-UD-Q4_K_M.gguf",
+        "size": 16947541728
+      },
+      {
+        "name": "mmproj-F16.gguf",
+        "size": 1193058784
+      },
+      {
+        "name": "README.md",
+        "size": 28516
+      }
+    ]
+  }
+}

@@ -3,9 +3,12 @@ __pycache__/
 .venv/
 .env
 runs/
+outputs/
+weather/outputs/
 data/cache/
 data/wideuav/satellite/
 data/wideuav/drone/
 *.pth
 *.pt
 *.ckpt
+*.gguf

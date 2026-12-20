@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -17,6 +18,11 @@ from dataset import DEFAULT_SUBSET_ANGLES, DEFAULT_SUBSET_HEIGHTS, ShiftedSatell
 from hf_cache_utils import from_pretrained_prefer_local
 from model import Encoder_ada
 import model as model_module
+from eval.candidate_sampling import (
+    FILTERED_POLICY,
+    LEGACY_POLICY,
+    FilteredCandidateSampler,
+)
 
 
 # --- Configuration ---
@@ -229,12 +235,44 @@ def score_queries(features, args, device):
     gallery_labels = features["gallery_labels"]
     gallery_lookup = {label: index for index, label in enumerate(gallery_labels)}
     all_indices = list(range(len(gallery_labels)))
+    query_count = len(features["query_labels"])
+    if (
+        not query_count
+        or len(features["query_features"]) != query_count
+        or len(features["query_data"]) != query_count
+    ):
+        raise ValueError(
+            "Feature cache must have equally many nonempty query features, labels, and records."
+        )
+    if not 1 <= args.candidate_size <= len(all_indices):
+        raise ValueError(
+            f"Candidate size must be between 1 and {len(all_indices)}."
+        )
+    filtered = getattr(args, "sampled_candidate_policy", "exclude-included") == "exclude-included"
+    sampler = (
+        FilteredCandidateSampler(gallery_labels, include_map)
+        if filtered and args.candidate_size < len(all_indices)
+        else None
+    )
+    if sampler is not None:
+        sampler.validate(features["query_labels"], [args.candidate_size])
+        identities = [
+            (normalize_label(label), int(row["height"]), int(row["angle"]))
+            for row, label in zip(features["query_data"], features["query_labels"])
+        ]
+        if len(set(identities)) != len(identities):
+            raise ValueError("Duplicate target/height/heading query keys in feature cache.")
     records = []
 
     for query_index, gt_label in enumerate(features["query_labels"]):
         gt_index = gallery_lookup[gt_label]
         if args.candidate_size >= len(all_indices):
             candidate_indices = all_indices
+        elif sampler is not None:
+            row = features["query_data"][query_index]
+            candidate_indices = sampler.candidates(
+                gt_label, row["height"], row["angle"], args.seed, [args.candidate_size]
+            )[args.candidate_size]
         else:
             negatives = [index for index in all_indices if index != gt_index]
             rng = random.Random(args.seed + query_index)
@@ -243,7 +281,11 @@ def score_queries(features, args, device):
         gallery = features["gallery_features"][candidate_indices].to(device)
         query = features["query_features"][query_index].to(device)
         scores = torch.einsum("d,knd->kn", query, gallery).max(dim=1).values
-        top_indices = scores.topk(min(10, scores.numel())).indices.tolist()
+        k = min(10, scores.numel())
+        if sampler is not None and args.candidate_size < len(all_indices):
+            top_indices = torch.argsort(scores, descending=True, stable=True)[:k].tolist()
+        else:
+            top_indices = scores.topk(k).indices.tolist()
 
         positive_labels = set(include_map.get(gt_label, set()))
         positive_labels.add(gt_label)
@@ -263,6 +305,10 @@ def score_queries(features, args, device):
                 "gt_label": gt_label,
                 "pred_label": gallery_labels[pred_global_index],
                 "pred_satellite_path": features["gallery_paths"][pred_global_index],
+                "top_labels": [
+                    gallery_labels[candidate_indices[index]] for index in top_indices
+                ],
+                "top_scores": scores[top_indices].tolist(),
                 "top1_correct": top1_correct,
                 "top5_correct": top5_correct,
                 "top10_correct": top10_correct,
@@ -324,9 +370,17 @@ def parse_args():
     parser.add_argument("--sat-size", type=int, nargs=2, default=[432, 768])
     parser.add_argument("--test-crop-ratio", type=float, default=1.0)
     parser.add_argument("--candidate-size", type=int, default=100)
+    parser.add_argument(
+        "--sampled-candidate-policy",
+        choices=["exclude-included", "legacy"],
+        default="exclude-included",
+        help="Exclude alternate included-positive tiles and refill sampled galleries, or use legacy random sampling.",
+    )
+    parser.add_argument("--overwrite-results", action="store_true")
+    parser.add_argument("--drone-image-root", default=None, help="Optional override for drone query directory (e.g., weather perturbations).")
     parser.add_argument("--subset-heights", type=int, nargs="*", default=DEFAULT_SUBSET_HEIGHTS)
     parser.add_argument("--subset-angles", type=int, nargs="*", default=DEFAULT_SUBSET_ANGLES)
-    parser.add_argument("--include-file", default=INCLUDE_FILE)
+    parser.add_argument("--include-file", default=None)
     parser.add_argument("--heatmap-confidence-weight", type=float, default=0.5)
     parser.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--seed", type=int, default=43)
@@ -349,17 +403,23 @@ def main():
     args.cache_dir = Path(config.get("CACHE_DIR", str(CACHE_DIR)))
     args.train_satellite_root = Path(config.get("TRAIN_SATELLITE_ROOT", "data/wideuav/satellite/train"))
     args.test_satellite_root = Path(config.get("TEST_SATELLITE_ROOT", "data/wideuav/satellite/test"))
-    args.drone_image_root = Path(config.get("DRONE_IMAGE_ROOT", "data/wideuav/drone"))
+    args.drone_image_root = Path(args.drone_image_root or config.get("DRONE_IMAGE_ROOT", "data/wideuav/drone"))
     args.bbox_file = Path(config.get("BBOX_FILE", "data/wideuav/annotations/bboxes.json"))
     args.train_split_file = Path(config.get("TRAIN_SPLIT_FILE", "data/wideuav/splits/train.txt"))
     args.val_split_file = Path(config.get("VAL_SPLIT_FILE", "data/wideuav/splits/val.txt"))
     args.test_split_file = Path(config.get("TEST_SPLIT_FILE", "data/wideuav/splits/test.txt"))
-    args.include_file = Path(config.get("INCLUDE_FILE", "data/wideuav/annotations/include.json"))
+    args.include_file = Path(args.include_file or config.get("INCLUDE_FILE", "data/wideuav/annotations/include.json"))
     for name in ("cache_dir", "train_satellite_root", "test_satellite_root", "drone_image_root", "bbox_file", "train_split_file", "val_split_file", "test_split_file", "include_file"):
         value = getattr(args, name)
         if not value.is_absolute():
             setattr(args, name, PROJECT_ROOT / value)
     model_module.CACHE_DIR = str(args.cache_dir)
+    output_name = args.output_suffix or args.exp_name
+    output_path = Path(args.output_dir) / f"{output_name}.json"
+    if output_path.exists() and not args.overwrite_results:
+        raise FileExistsError(
+            f"{output_path} already exists; use a new --output-dir or pass --overwrite-results."
+        )
     random.seed(args.seed)
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -367,11 +427,30 @@ def main():
 
     features = extract_features(args, device)
     records = score_queries(features, args, device)
+    sampled = args.candidate_size < len(features["gallery_labels"])
+    filtered = args.sampled_candidate_policy == "exclude-included"
+    include_bytes = Path(args.include_file).read_bytes()
     metrics = {
+        "exp_name": args.exp_name,
         "model_type": args.encoder_type,
         "checkpoint": args.checkpoint,
         "sat_size": {"height": args.sat_size[0], "width": args.sat_size[1]},
         "candidate_size": args.candidate_size,
+        "candidate_pool_policy": (
+            (FILTERED_POLICY if filtered else LEGACY_POLICY)
+            if sampled
+            else "full_gallery_unfiltered"
+        ),
+        "candidate_seed": args.seed,
+        "include_file": str(args.include_file),
+        "include_file_sha256": hashlib.sha256(include_bytes).hexdigest(),
+        "candidate_filter_audit": (
+            FilteredCandidateSampler(
+                features["gallery_labels"], load_include_map(args.include_file)
+            ).audit(features["query_labels"])
+            if sampled and filtered
+            else None
+        ),
         "test_crop_ratio": args.test_crop_ratio,
         "num_gallery": len(features["gallery_labels"]),
         "overall": summarize(records),
@@ -381,8 +460,6 @@ def main():
         "query_records": records,
     }
     os.makedirs(args.output_dir, exist_ok=True)
-    output_name = args.output_suffix or args.exp_name
-    output_path = os.path.join(args.output_dir, f"{output_name}.json")
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=2)
 
